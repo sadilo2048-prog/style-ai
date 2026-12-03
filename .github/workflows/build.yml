@@ -31,13 +31,13 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      
       - name: Configure SDK for Buildozer
         run: |
+          mkdir -p "$HOME/.buildozer/android/platform/android-sdk/tools/bin"
+          ln -sf "$(command -v sdkmanager)" "$HOME/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager"
           mkdir -p "$HOME/.buildozer/android/platform"
-          ln -s "$ANDROID_HOME" "$HOME/.buildozer/android/platform/android-sdk"
-          ls -l "$HOME/.buildozer/android/platform/android-sdk/build-tools/35.0.0/aidl"
-          test -x "$HOME/.buildozer/android/platform/android-sdk/build-tools/35.0.0/aidl"
-
+          ls -l "$HOME/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager"
           
           
 
