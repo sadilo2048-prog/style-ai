@@ -25,18 +25,19 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
+   
       - name: Install Android SDK packages
         run: |
+          yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          echo "$ANDROID_HOME/build-tools/35.0.0" >> $GITHUB_PATH
 
-      
-      - name: Verify AIDL
+      - name: Configure SDK for Buildozer
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          find "$ANDROID_HOME" -type f -name aidl
-          ls -la "$ANDROID_HOME/build-tools"
-          test -x "$ANDROID_HOME/build-tools/35.0.0/aidl"
+          mkdir -p "$HOME/.buildozer/android/platform"
+          ln -s "$ANDROID_HOME" "$HOME/.buildozer/android/platform/android-sdk"
+          ls -l "$HOME/.buildozer/android/platform/android-sdk/build-tools/35.0.0/aidl"
+          test -x "$HOME/.buildozer/android/platform/android-sdk/build-tools/35.0.0/aidl"
+
           
           
 
