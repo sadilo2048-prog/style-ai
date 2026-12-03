@@ -11,7 +11,7 @@ source.include_exts = py,ttf,png,jpg,jpeg,webp,json
 version = 1.0.0
 
 requirements = python3,kivy,plyer,arabic-reshaper,python-bidi
-
+p4a.branch = issue_fix
 orientation = portrait
 fullscreen = 0
 
