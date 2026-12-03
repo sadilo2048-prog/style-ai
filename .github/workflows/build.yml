@@ -58,8 +58,9 @@ jobs:
           ln -s "$ANDROID_HOME" ~/.buildozer/android/platform/android-sdk
           mkdir -p ~/.buildozer/android/platform/android-sdk/tools/bin
           ln -sf "$(command -v sdkmanager)" ~/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager
-
       - name: Build APK
+        env:
+          CFLAGS: "-D_GNU_SOURCE"
         run: |
           buildozer android debug
 
