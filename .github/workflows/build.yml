@@ -80,9 +80,18 @@ jobs:
           python -m pip install --upgrade pip setuptools wheel
           pip install buildozer cython==0.29.36
 
+      
       - name: Build APK
+        env:
+          CC: gcc
+          CXX: g++
+          HOSTCC: gcc
+          HOSTCXX: g++
         run: |
+          gcc --version
+          g++ --version
           buildozer -v android debug
+          
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
