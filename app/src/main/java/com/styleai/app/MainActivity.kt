@@ -135,7 +135,7 @@ fun StyleAiApp() {
                 Spacer(Modifier.height(22.dp))
 
                 when (selectedTab) {
-                    1 -> WardrobeScreen(garments, selectedIds, onToggle = { id ->
+                    1 -> WardrobeScreen(garments, selectedIds, modifier = Modifier.weight(1f), onToggle = { id ->
                         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
                     }, onAdd = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -243,6 +243,7 @@ fun StyleAiApp() {
 fun WardrobeScreen(
     garments: List<Garment>,
     selectedIds: Set<String>,
+    modifier: Modifier = Modifier,
     onToggle: (String) -> Unit,
     onAdd: () -> Unit,
     onUpdate: (Garment) -> Unit,
@@ -267,7 +268,7 @@ fun WardrobeScreen(
         }
     } else {
         LazyVerticalGrid(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = modifier.fillMaxWidth(),
             columns = GridCells.Fixed(2),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
