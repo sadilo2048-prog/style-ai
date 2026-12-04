@@ -209,7 +209,7 @@ fun StyleAiApp() {
                             feedback = matchFeedback,
                             onManualMatch = { matchFeedback = manualMatchFeedback(garments.filter { it.id in selectedIds }) },
                             onAutoMatch = {
-                                val suggestion = findAutomaticMatch(garments)
+                                val suggestion = findAutomaticMatch(garments, occasion)
                                 if (suggestion.isEmpty()) {
                                     matchFeedback = "Add and label at least one top and one bottom in your wardrobe. Shoes are optional."
                                 } else {
@@ -406,23 +406,48 @@ fun MatchTools(
     }
 }
 
-fun findAutomaticMatch(items: List<Garment>): List<Garment> {
+fun findAutomaticMatch(items: List<Garment>, occasion: String): List<Garment> {
     val tops = items.filter { it.category in listOf("Top", "Shirt", "T-shirt", "Sweater") }
     val bottoms = items.filter { it.category in listOf("Trousers", "Jeans", "Shorts", "Skirt") }
+    val dresses = items.filter { it.category == "Dress" }
+    val outerwear = items.filter { it.category in listOf("Jacket", "Coat") }
     val shoes = items.filter { it.category == "Shoes" }
-    if (tops.isEmpty() || bottoms.isEmpty()) return emptyList()
+    val bags = items.filter { it.category == "Bag" }
+    val accessories = items.filter { it.category == "Accessory" }
+
     val neutral = setOf("Black", "White", "Grey", "Beige", "Brown", "Cream", "Navy")
-    fun score(a: Garment, b: Garment): Int {
+    fun colorScore(a: Garment, b: Garment): Int {
         if (a.color == "Unknown" || b.color == "Unknown") return 1
         if (a.color == b.color) return 1
         if (a.color in neutral && b.color in neutral) return 4
         if (a.color in neutral || b.color in neutral) return 5
         return 2
     }
-    val pairs = tops.flatMap { top -> bottoms.map { bottom -> top to bottom } }
-    val best = pairs.maxByOrNull { score(it.first, it.second) } ?: return emptyList()
-    val result = mutableListOf(best.first, best.second)
-    shoes.firstOrNull()?.let { result.add(it) }
+    fun fitScore(candidate: Garment, base: List<Garment>): Int =
+        base.sumOf { colorScore(candidate, it) }
+
+    val base = if (tops.isNotEmpty() && bottoms.isNotEmpty()) {
+        tops.flatMap { top -> bottoms.map { bottom -> listOf(top, bottom) } }
+            .maxByOrNull { outfit -> colorScore(outfit[0], outfit[1]) } ?: emptyList()
+    } else {
+        dresses.maxByOrNull { it.color != "Unknown" }?.let { listOf(it) } ?: emptyList()
+    }
+    if (base.isEmpty()) return emptyList()
+
+    val result = base.toMutableList()
+    fun addBest(candidates: List<Garment>) {
+        candidates.filterNot { candidate -> result.any { it.id == candidate.id } }
+            .maxByOrNull { fitScore(it, result) }?.let { result.add(it) }
+    }
+
+    // Complete the outfit with available pieces from the user's own wardrobe.
+    addBest(shoes)
+    addBest(outerwear)
+    addBest(bags)
+    addBest(accessories)
+
+    // Occasion is deliberately accepted so every occasion uses the same complete-wardrobe
+    // matching path; it can be used for more specific rules without dropping wardrobe items.
     return result
 }
 
