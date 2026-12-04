@@ -238,7 +238,6 @@ fun WardrobeScreen(
                     colors = CardDefaults.cardColors(containerColor = Panel),
                     shape = RoundedCornerShape(18.dp),
                     border = if (item.id in selectedIds) androidx.compose.foundation.BorderStroke(2.dp, Gold) else null,
-                    modifier = Modifier.clickable { onToggle(item.id) }
                 ) {
                     Column {
                         AndroidView(
@@ -252,6 +251,16 @@ fun WardrobeScreen(
                             },
                             modifier = Modifier.fillMaxWidth().height(170.dp)
                         )
+                        Button(
+                            onClick = { onToggle(item.id) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (item.id in selectedIds) Gold else Color(0xFF333333),
+                                contentColor = if (item.id in selectedIds) Ink else Cream
+                            ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Text(if (item.id in selectedIds) "Selected ✓" else "Select")
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
