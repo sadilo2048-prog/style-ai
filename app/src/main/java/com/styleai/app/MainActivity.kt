@@ -372,6 +372,7 @@ fun manualMatchFeedback(items: List<Garment>): String {
     return "$outfitAdvice $colorAdvice This is a basic rule-based check, not AI photo analysis."
 }
 
+@Composable
 fun EmptySavedScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
