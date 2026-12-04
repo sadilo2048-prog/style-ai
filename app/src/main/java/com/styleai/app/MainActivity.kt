@@ -288,7 +288,8 @@ fun OutfitPreview(garments: List<Garment>, onChoose: () -> Unit) {
                 Text(garments.size.toString() + " pieces in this look", color = Cream, fontSize = 13.sp)
                 Spacer(Modifier.height(10.dp))
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(garments, key = { it.id }) { item ->
+                    items(garments.size) { index ->
+                        val item = garments[index]
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             AndroidView(
                                 factory = { viewContext -> ImageView(viewContext).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
