@@ -578,7 +578,8 @@ fun SavedLooksScreen(
                         Spacer(Modifier.height(12.dp))
                         if (pieces.isNotEmpty()) {
                             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(pieces, key = { it.id }) { item ->
+                                items(pieces.size) { index ->
+                                    val item = pieces[index]
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         AndroidView(
                                             factory = { viewContext -> ImageView(viewContext).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
