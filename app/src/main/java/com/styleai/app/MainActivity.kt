@@ -59,6 +59,7 @@ fun StyleAiApp() {
     var garments by remember { mutableStateOf(loadGarments(prefs)) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var occasion by remember { mutableStateOf("Everyday") }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(20)
@@ -127,11 +128,14 @@ fun StyleAiApp() {
                 Spacer(Modifier.height(22.dp))
 
                 when (selectedTab) {
-                    1 -> WardrobeScreen(garments, onAdd = {
+                    1 -> WardrobeScreen(garments, selectedIds, onToggle = { id ->
+                        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+                    }, onAdd = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }, onDelete = { item ->
                         File(item.path).delete()
                         garments = garments.filterNot { it.id == item.id }
+                        selectedIds = selectedIds - item.id
                         storeGarments(prefs, garments)
                     })
                     2 -> EmptySavedScreen()
@@ -152,7 +156,9 @@ fun StyleAiApp() {
                                 )
                             }
                         }
-                        Spacer(Modifier.height(22.dp))
+                        Spacer(Modifier.height(18.dp))
+                        OutfitPreview(garments = garments.filter { it.id in selectedIds }, onChoose = { selectedTab = 1 })
+                        Spacer(Modifier.height(18.dp))
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Panel),
                             shape = RoundedCornerShape(24.dp),
@@ -198,6 +204,8 @@ fun StyleAiApp() {
 @Composable
 fun WardrobeScreen(
     garments: List<Garment>,
+    selectedIds: Set<String>,
+    onToggle: (String) -> Unit,
     onAdd: () -> Unit,
     onDelete: (Garment) -> Unit
 ) {
@@ -228,7 +236,9 @@ fun WardrobeScreen(
             items(garments, key = { it.id }) { item ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Panel),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    border = if (item.id in selectedIds) androidx.compose.foundation.BorderStroke(2.dp, Gold) else null,
+                    modifier = Modifier.clickable { onToggle(item.id) }
                 ) {
                     Column {
                         AndroidView(
@@ -246,13 +256,51 @@ fun WardrobeScreen(
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(item.category, color = Cream, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                            Text(if (item.id in selectedIds) "Selected" else item.category, color = if (item.id in selectedIds) Gold else Cream, modifier = Modifier.weight(1f), fontSize = 13.sp, fontWeight = if (item.id in selectedIds) FontWeight.Bold else FontWeight.Normal)
                             IconButton(onClick = { onDelete(item) }) {
                                 Icon(Icons.Default.Delete, "Delete", tint = Muted)
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun OutfitPreview(garments: List<Garment>, onChoose: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("YOUR OUTFIT PREVIEW", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(10.dp))
+            if (garments.isEmpty()) {
+                Text("Your selected pieces will appear together here.", color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(onClick = onChoose, border = androidx.compose.foundation.BorderStroke(1.dp, Gold)) {
+                    Text("Choose from wardrobe", color = Gold)
+                }
+            } else {
+                Text(garments.size.toString() + " pieces in this look", color = Cream, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(garments, key = { it.id }) { item ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            AndroidView(
+                                factory = { viewContext -> ImageView(viewContext).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
+                                update = { imageView -> imageView.setImageURI(Uri.fromFile(File(item.path))) },
+                                modifier = Modifier.size(width = 104.dp, height = 126.dp).clip(RoundedCornerShape(14.dp))
+                            )
+                            Text(item.category, color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onChoose) { Text("Edit outfit", color = Gold) }
             }
         }
     }
