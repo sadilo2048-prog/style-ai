@@ -62,17 +62,19 @@ fun StyleAiApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var occasion by remember { mutableStateOf("Everyday") }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var matchFeedback by remember { mutableStateOf("") }
+    var showAiInfo by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(20)
     ) { uris ->
-        uris.forEach { uri ->
+        val added = uris.mapNotNull { uri ->
             val saved = saveImage(context, uri)
-            if (saved != null) {
-                garments = garments + Garment(UUID.randomUUID().toString(), saved, "Unsorted", "Unknown")
-            }
+            if (saved != null) Garment(UUID.randomUUID().toString(), saved, "Unsorted", "Unknown") else null
         }
-        storeGarments(prefs, garments)
+        val updated = garments + added
+        garments = updated
+        storeGarments(prefs, updated)
     }
 
     MaterialTheme(
@@ -163,6 +165,23 @@ fun StyleAiApp() {
                         }
                         Spacer(Modifier.height(18.dp))
                         OutfitPreview(garments = garments.filter { it.id in selectedIds }, onChoose = { selectedTab = 1 })
+                        Spacer(Modifier.height(14.dp))
+                        MatchTools(
+                            selected = garments.filter { it.id in selectedIds },
+                            wardrobe = garments,
+                            feedback = matchFeedback,
+                            onManualMatch = { matchFeedback = manualMatchFeedback(garments.filter { it.id in selectedIds }) },
+                            onAutoMatch = {
+                                val suggestion = findAutomaticMatch(garments)
+                                if (suggestion.isEmpty()) {
+                                    matchFeedback = "Add and label at least one top and one bottom in your wardrobe. Shoes are optional."
+                                } else {
+                                    selectedIds = suggestion.map { it.id }.toSet()
+                                    matchFeedback = "A suggested outfit has been selected from your own wardrobe. Review the colors and occasion before wearing it."
+                                }
+                            },
+                            onAiMatch = { showAiInfo = true }
+                        )
                         Spacer(Modifier.height(18.dp))
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Panel),
@@ -202,6 +221,17 @@ fun StyleAiApp() {
                     }
                 }
             }
+        }
+        if (showAiInfo) {
+            AlertDialog(
+                onDismissRequest = { showAiInfo = false },
+                containerColor = Panel,
+                titleContentColor = Cream,
+                textContentColor = Cream,
+                title = { Text("AI Stylist") },
+                text = { Text("Real AI photo recognition and styling are not connected yet. This needs a secure AI service connection. The manual matcher and wardrobe-based automatic suggestions are available separately.") },
+                confirmButton = { TextButton(onClick = { showAiInfo = false }) { Text("Got it", color = Gold) } }
+            )
         }
     }
 }
@@ -294,6 +324,70 @@ fun WardrobeScreen(
 }
 
 @Composable
+fun MatchTools(
+    selected: List<Garment>,
+    wardrobe: List<Garment>,
+    feedback: String,
+    onManualMatch: () -> Unit,
+    onAutoMatch: () -> Unit,
+    onAiMatch: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("OUTFIT MATCHING", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(6.dp))
+            Text("Choose how you want to build a look.", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onManualMatch,
+                enabled = selected.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink, disabledContainerColor = Color(0xFF444444))
+            ) { Text("Manual match selected clothes") }
+            OutlinedButton(
+                onClick = onAutoMatch,
+                enabled = wardrobe.size >= 2,
+                modifier = Modifier.fillMaxWidth(),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Gold)
+            ) { Text("Find outfit from my wardrobe", color = Gold) }
+            OutlinedButton(
+                onClick = onAiMatch,
+                modifier = Modifier.fillMaxWidth(),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Muted)
+            ) { Text("AI Stylist – connection needed", color = Cream) }
+            if (feedback.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(feedback, color = Cream, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
+    }
+}
+
+fun findAutomaticMatch(items: List<Garment>): List<Garment> {
+    val tops = items.filter { it.category in listOf("Top", "Shirt", "T-shirt", "Sweater") }
+    val bottoms = items.filter { it.category in listOf("Trousers", "Jeans", "Shorts", "Skirt") }
+    val shoes = items.filter { it.category == "Shoes" }
+    if (tops.isEmpty() || bottoms.isEmpty()) return emptyList()
+    val neutral = setOf("Black", "White", "Grey", "Beige", "Brown", "Cream", "Navy")
+    fun score(a: Garment, b: Garment): Int {
+        if (a.color == "Unknown" || b.color == "Unknown") return 1
+        if (a.color == b.color) return 1
+        if (a.color in neutral && b.color in neutral) return 4
+        if (a.color in neutral || b.color in neutral) return 5
+        return 2
+    }
+    val pairs = tops.flatMap { top -> bottoms.map { bottom -> top to bottom } }
+    val best = pairs.maxByOrNull { score(it.first, it.second) } ?: return emptyList()
+    val result = mutableListOf(best.first, best.second)
+    shoes.firstOrNull()?.let { result.add(it) }
+    return result
+}
+
+@Composable
 fun ChoiceDialog(title: String, choices: List<String>, current: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = {
         androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
@@ -346,7 +440,6 @@ fun OutfitPreview(garments: List<Garment>, onChoose: () -> Unit) {
     }
 }
 
-@Composable
 fun manualMatchFeedback(items: List<Garment>): String {
     if (items.size < 2) return "Choose at least two pieces to check a combination."
     val types = items.map { it.category }.toSet()
