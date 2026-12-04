@@ -1,4 +1,5 @@
 name: Build Style AI APK
+# Trigger a fresh build after release-signing secrets were configured.
 
 on:
   workflow_dispatch:
