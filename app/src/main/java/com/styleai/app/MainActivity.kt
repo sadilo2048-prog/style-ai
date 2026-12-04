@@ -42,7 +42,9 @@ private val Gold = Color(0xFFD6B36A)
 private val Cream = Color(0xFFF3EBDD)
 private val Muted = Color(0xFFAAA49A)
 
-data class Garment(val id: String, val path: String, val category: String)
+data class Garment(val id: String, val path: String, val category: String, val color: String = "Unknown")
+private val garmentTypes = listOf("Top", "Shirt", "T-shirt", "Sweater", "Jacket", "Coat", "Trousers", "Jeans", "Shorts", "Skirt", "Dress", "Shoes", "Bag", "Accessory", "Unsorted")
+private val garmentColors = listOf("Black", "White", "Grey", "Navy", "Blue", "Beige", "Brown", "Cream", "Green", "Olive", "Red", "Pink", "Purple", "Yellow", "Orange", "Multi-color", "Unknown")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,7 +69,7 @@ fun StyleAiApp() {
         uris.forEach { uri ->
             val saved = saveImage(context, uri)
             if (saved != null) {
-                garments = garments + Garment(UUID.randomUUID().toString(), saved, "Unsorted")
+                garments = garments + Garment(UUID.randomUUID().toString(), saved, "Unsorted", "Unknown")
             }
         }
         storeGarments(prefs, garments)
@@ -132,6 +134,9 @@ fun StyleAiApp() {
                         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
                     }, onAdd = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }, onUpdate = { updated ->
+                        garments = garments.map { if (it.id == updated.id) updated else it }
+                        storeGarments(prefs, garments)
                     }, onDelete = { item ->
                         File(item.path).delete()
                         garments = garments.filterNot { it.id == item.id }
@@ -207,6 +212,7 @@ fun WardrobeScreen(
     selectedIds: Set<String>,
     onToggle: (String) -> Unit,
     onAdd: () -> Unit,
+    onUpdate: (Garment) -> Unit,
     onDelete: (Garment) -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -234,6 +240,8 @@ fun WardrobeScreen(
             contentPadding = PaddingValues(bottom = 20.dp)
         ) {
             items(garments, key = { it.id }) { item ->
+                var showTypeDialog by remember(item.id) { mutableStateOf(false) }
+                var showColorDialog by remember(item.id) { mutableStateOf(false) }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Panel),
                     shape = RoundedCornerShape(18.dp),
@@ -261,6 +269,12 @@ fun WardrobeScreen(
                         ) {
                             Text(if (item.id in selectedIds) "Selected ✓" else "Select")
                         }
+                        OutlinedButton(onClick = { showTypeDialog = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold), contentPadding = PaddingValues(4.dp)) {
+                            Text("Type: ${item.category}", color = Cream, fontSize = 11.sp)
+                        }
+                        OutlinedButton(onClick = { showColorDialog = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold), contentPadding = PaddingValues(4.dp)) {
+                            Text("Color: ${item.color}", color = Cream, fontSize = 11.sp)
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -272,9 +286,25 @@ fun WardrobeScreen(
                         }
                     }
                 }
+                if (showTypeDialog) ChoiceDialog("Choose clothing type", garmentTypes, item.category, { showTypeDialog = false }) { onUpdate(item.copy(category = it)) }
+                if (showColorDialog) ChoiceDialog("Choose main color", garmentColors, item.color, { showColorDialog = false }) { onUpdate(item.copy(color = it)) }
             }
         }
     }
+}
+
+@Composable
+fun ChoiceDialog(title: String, choices: List<String>, current: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = {
+        androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
+            items(choices.size) { index ->
+                val choice = choices[index]
+                TextButton(onClick = { onSelect(choice); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (choice == current) "✓  $choice" else choice, color = if (choice == current) Gold else Cream)
+                }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = Gold) } }, containerColor = Panel, titleContentColor = Cream, textContentColor = Cream)
 }
 
 @Composable
@@ -317,6 +347,31 @@ fun OutfitPreview(garments: List<Garment>, onChoose: () -> Unit) {
 }
 
 @Composable
+fun manualMatchFeedback(items: List<Garment>): String {
+    if (items.size < 2) return "Choose at least two pieces to check a combination."
+    val types = items.map { it.category }.toSet()
+    val hasTop = types.any { it in listOf("Top", "Shirt", "T-shirt", "Sweater", "Jacket", "Coat") }
+    val hasBottom = types.any { it in listOf("Trousers", "Jeans", "Shorts", "Skirt") }
+    val hasShoes = "Shoes" in types
+    val colors = items.map { it.color }.filter { it != "Unknown" && it != "Multi-color" }
+    val neutral = setOf("Black", "White", "Grey", "Beige", "Brown", "Cream", "Navy")
+    val colorAdvice = when {
+        colors.size < 2 -> "Set each item's main color to get color advice."
+        colors.distinct().size == 1 -> "The pieces share one color; consider adding contrast."
+        colors.all { it in neutral } -> "These neutral colors are generally easy to combine."
+        colors.any { it in neutral } -> "A neutral item can balance the stronger colors."
+        else -> "Check that the colors have similar warmth and intensity."
+    }
+    val outfitAdvice = when {
+        hasTop && hasBottom && hasShoes -> "You have a top, bottom and shoes: a complete base outfit."
+        hasTop && hasBottom -> "Good base combination. Add shoes to complete the outfit."
+        hasTop -> "Add trousers, jeans or a skirt to complete this top."
+        hasBottom -> "Add a shirt, T-shirt or sweater to complete this bottom."
+        else -> "Choose a top and a bottom for a more complete outfit."
+    }
+    return "$outfitAdvice $colorAdvice This is a basic rule-based check, not AI photo analysis."
+}
+
 fun EmptySavedScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -347,11 +402,11 @@ fun loadGarments(prefs: android.content.SharedPreferences): List<Garment> {
     if (raw.isBlank()) return emptyList()
     return raw.split("\n").mapNotNull { line ->
         val parts = line.split("|")
-        if (parts.size == 3 && File(parts[1]).exists()) Garment(parts[0], parts[1], parts[2]) else null
+        if (parts.size >= 3 && File(parts[1]).exists()) Garment(parts[0], parts[1], parts[2], parts.getOrElse(3) { "Unknown" }) else null
     }
 }
 
 fun storeGarments(prefs: android.content.SharedPreferences, items: List<Garment>) {
-    val raw = items.joinToString("\n") { it.id + "|" + it.path + "|" + it.category }
+    val raw = items.joinToString("\n") { it.id + "|" + it.path + "|" + it.category + "|" + it.color }
     prefs.edit().putString("items", raw).apply()
 }
