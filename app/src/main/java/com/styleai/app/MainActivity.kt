@@ -446,28 +446,70 @@ fun OutfitPreview(garments: List<Garment>, onChoose: () -> Unit) {
 }
 
 fun manualMatchFeedback(items: List<Garment>): String {
-    if (items.size < 2) return "Choose at least two pieces to check a combination."
-    val types = items.map { it.category }.toSet()
-    val hasTop = types.any { it in listOf("Top", "Shirt", "T-shirt", "Sweater", "Jacket", "Coat") }
-    val hasBottom = types.any { it in listOf("Trousers", "Jeans", "Shorts", "Skirt") }
-    val hasShoes = "Shoes" in types
-    val colors = items.map { it.color }.filter { it != "Unknown" && it != "Multi-color" }
+    if (items.size < 2) return "Choose at least two pieces. Select them in Wardrobe, then return here."
+
+    fun category(item: Garment): String {
+        val value = item.category.trim().lowercase()
+        return when {
+            value in listOf("top", "shirt", "t-shirt", "tshirt", "sweater", "blouse", "hoodie", "jacket", "coat") -> "top"
+            value in listOf("trousers", "pants", "jeans", "shorts", "skirt", "bottom") -> "bottom"
+            value in listOf("dress", "jumpsuit", "romper") -> "one-piece"
+            value in listOf("shoes", "sneakers", "boots", "heels", "sandals") -> "shoes"
+            value in listOf("bag", "accessory") -> "accessory"
+            else -> "other"
+        }
+    }
+
+    val tops = items.filter { category(it) == "top" }
+    val bottoms = items.filter { category(it) == "bottom" }
+    val onePieces = items.filter { category(it) == "one-piece" }
+    val shoes = items.filter { category(it) == "shoes" }
+    val unknownTypes = items.filter { category(it) == "other" }
+    val unknownColors = items.filter { it.color == "Unknown" || it.color.isBlank() }
     val neutral = setOf("Black", "White", "Grey", "Beige", "Brown", "Cream", "Navy")
+    val colorNames = items.map { it.color }.filter { it !in listOf("Unknown", "Multi-color", "") }.distinct()
+
+    if (tops.isEmpty() && bottoms.isEmpty() && onePieces.isEmpty()) {
+        val labels = items.joinToString { it.category }
+        return "I can't identify a main outfit piece yet. Your selected types are: " + labels + ". In Wardrobe, edit Type and choose a top, trousers, jeans, skirt, or dress."
+    }
+
+    if (onePieces.isEmpty() && (tops.isEmpty() || bottoms.isEmpty())) {
+        val missing = if (tops.isEmpty()) "a top (shirt, T-shirt or sweater)" else "a bottom (trousers, jeans or skirt)"
+        var message = "Your selection is missing " + missing + ". Add it to create a complete outfit. Selected: " +
+            items.joinToString { it.category + " / " + it.color }
+        if (unknownColors.isNotEmpty()) message += " Also set the main color for each selected item."
+        return message
+    }
+
     val colorAdvice = when {
-        colors.size < 2 -> "Set each item's main color to get color advice."
-        colors.distinct().size == 1 -> "The pieces share one color; consider adding contrast."
-        colors.all { it in neutral } -> "These neutral colors are generally easy to combine."
-        colors.any { it in neutral } -> "A neutral item can balance the stronger colors."
-        else -> "Check that the colors have similar warmth and intensity."
+        unknownColors.isNotEmpty() -> "Color check is incomplete: set the color for " + unknownColors.size + " selected item(s) in Wardrobe."
+        colorNames.size < 2 -> "The colors are very similar; consider adding contrast with an accessory or shoes."
+        colorNames.all { it in neutral } -> "Strong choice: these neutral shades are generally easy to combine."
+        colorNames.any { it in neutral } -> "Good balance: the neutral piece helps anchor the stronger color."
+        colorNames.size == 2 -> {
+            val a = colorNames[0]
+            val b = colorNames[1]
+            val knownPairs = setOf(
+                setOf("Blue", "White"), setOf("Navy", "Beige"), setOf("Green", "Beige"),
+                setOf("Olive", "Cream"), setOf("Brown", "Cream"), setOf("Red", "Black"),
+                setOf("Pink", "Grey"), setOf("Purple", "Grey"), setOf("Blue", "Beige"),
+                setOf("Green", "White"), setOf("Navy", "White")
+            )
+            if (setOf(a, b) in knownPairs) a + " and " + b + " make a balanced color pairing."
+            else "The colors can work together; keep one as the dominant color and the other as an accent."
+        }
+        else -> "There are several strong colors. Keep one dominant and let the others act as accents."
     }
-    val outfitAdvice = when {
-        hasTop && hasBottom && hasShoes -> "You have a top, bottom and shoes: a complete base outfit."
-        hasTop && hasBottom -> "Good base combination. Add shoes to complete the outfit."
-        hasTop -> "Add trousers, jeans or a skirt to complete this top."
-        hasBottom -> "Add a shirt, T-shirt or sweater to complete this bottom."
-        else -> "Choose a top and a bottom for a more complete outfit."
+
+    val structure = if (onePieces.isNotEmpty()) {
+        "You have a dress or one-piece outfit. Shoes and one accessory can complete the look."
+    } else {
+        "You have a top and a bottom: the main outfit structure is complete."
     }
-    return "$outfitAdvice $colorAdvice This is a basic rule-based check, not AI photo analysis."
+    val finishing = if (shoes.isNotEmpty()) " Shoes are included." else " Add shoes suited to the occasion to finish the look."
+    val extras = if (unknownTypes.isNotEmpty()) " Review the type of " + unknownTypes.size + " item(s) marked Unsorted; they were not included in the outfit check." else ""
+    return structure + finishing + " " + colorAdvice + " This is a styling-rules assessment, not AI photo recognition." + extras
 }
 
 @Composable
