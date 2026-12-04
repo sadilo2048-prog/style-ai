@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -115,6 +117,7 @@ fun StyleAiApp() {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding)
                     .padding(horizontal = 20.dp)
+                    .then(if (selectedTab == 1) Modifier else Modifier.verticalScroll(rememberScrollState()))
             ) {
                 Spacer(Modifier.height(24.dp))
                 Text("STYLE AI", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
@@ -264,6 +267,7 @@ fun WardrobeScreen(
         }
     } else {
         LazyVerticalGrid(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             columns = GridCells.Fixed(2),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
