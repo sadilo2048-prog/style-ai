@@ -45,6 +45,7 @@ private val Cream = Color(0xFFF3EBDD)
 private val Muted = Color(0xFFAAA49A)
 
 data class Garment(val id: String, val path: String, val category: String, val color: String = "Unknown")
+data class SavedLook(val id: String, val occasion: String, val garmentIds: List<String>)
 private val garmentTypes = listOf("Top", "Shirt", "T-shirt", "Sweater", "Jacket", "Coat", "Trousers", "Jeans", "Shorts", "Skirt", "Dress", "Shoes", "Bag", "Accessory", "Unsorted")
 private val garmentColors = listOf("Black", "White", "Grey", "Navy", "Blue", "Beige", "Brown", "Cream", "Green", "Olive", "Red", "Pink", "Purple", "Yellow", "Orange", "Multi-color", "Unknown")
 
@@ -61,6 +62,7 @@ fun StyleAiApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("style_ai", 0) }
     var garments by remember { mutableStateOf(loadGarments(prefs)) }
+    var savedLooks by remember { mutableStateOf(loadSavedLooks(prefs)) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var occasion by remember { mutableStateOf("Everyday") }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
@@ -148,7 +150,18 @@ fun StyleAiApp() {
                         selectedIds = selectedIds - item.id
                         storeGarments(prefs, garments)
                     })
-                    2 -> EmptySavedScreen()
+                    2 -> SavedLooksScreen(
+                        looks = savedLooks,
+                        garments = garments,
+                        onWearAgain = { look ->
+                            selectedIds = look.garmentIds.filter { id -> garments.any { it.id == id } }.toSet()
+                            selectedTab = 0
+                        },
+                        onDelete = { look ->
+                            savedLooks = savedLooks.filterNot { it.id == look.id }
+                            storeSavedLooks(prefs, savedLooks)
+                        }
+                    )
                     else -> {
                         Text("CHOOSE AN OCCASION", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Spacer(Modifier.height(12.dp))
@@ -168,6 +181,27 @@ fun StyleAiApp() {
                         }
                         Spacer(Modifier.height(18.dp))
                         OutfitPreview(garments = garments.filter { it.id in selectedIds }, onChoose = { selectedTab = 1 })
+                        if (selectedIds.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val look = SavedLook(
+                                        id = UUID.randomUUID().toString(),
+                                        occasion = occasion,
+                                        garmentIds = garments.filter { it.id in selectedIds }.map { it.id }
+                                    )
+                                    savedLooks = listOf(look) + savedLooks
+                                    storeSavedLooks(prefs, savedLooks)
+                                    matchFeedback = "Look saved. You can find it anytime in the Saved tab."
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Gold)
+                            ) {
+                                Icon(Icons.Default.Favorite, null, tint = Gold)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Save this look", color = Gold)
+                            }
+                        }
                         Spacer(Modifier.height(14.dp))
                         MatchTools(
                             selected = garments.filter { it.id in selectedIds },
@@ -513,13 +547,67 @@ fun manualMatchFeedback(items: List<Garment>): String {
 }
 
 @Composable
-fun EmptySavedScreen() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.Favorite, null, tint = Gold, modifier = Modifier.size(48.dp))
-            Spacer(Modifier.height(12.dp))
-            Text("No saved looks yet", color = Cream, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text("Your favourite outfits will appear here.", color = Muted, fontSize = 13.sp)
+fun SavedLooksScreen(
+    looks: List<SavedLook>,
+    garments: List<Garment>,
+    onWearAgain: (SavedLook) -> Unit,
+    onDelete: (SavedLook) -> Unit
+) {
+    if (looks.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Favorite, null, tint = Gold, modifier = Modifier.size(48.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("No saved looks yet", color = Cream, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("Select clothes in Style and tap Save this look.", color = Muted, fontSize = 13.sp)
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            looks.forEach { look ->
+                val pieces = garments.filter { it.id in look.garmentIds }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("${look.occasion} Look", color = Cream, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text("${pieces.size} wardrobe pieces", color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        if (pieces.isNotEmpty()) {
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(pieces, key = { it.id }) { item ->
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        AndroidView(
+                                            factory = { viewContext -> ImageView(viewContext).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
+                                            update = { imageView -> imageView.setImageURI(Uri.fromFile(File(item.path))) },
+                                            modifier = Modifier.size(width = 76.dp, height = 92.dp).clip(RoundedCornerShape(10.dp))
+                                        )
+                                        Text(item.category, color = Muted, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                        } else {
+                            Text("Some pieces are no longer in your wardrobe.", color = Muted, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { onWearAgain(look) },
+                                enabled = pieces.isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Wear again") }
+                            OutlinedButton(
+                                onClick = { onDelete(look) },
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Muted)
+                            ) { Text("Delete", color = Cream) }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -550,4 +638,21 @@ fun loadGarments(prefs: android.content.SharedPreferences): List<Garment> {
 fun storeGarments(prefs: android.content.SharedPreferences, items: List<Garment>) {
     val raw = items.joinToString("\n") { it.id + "|" + it.path + "|" + it.category + "|" + it.color }
     prefs.edit().putString("items", raw).apply()
+}
+
+fun loadSavedLooks(prefs: android.content.SharedPreferences): List<SavedLook> {
+    val raw = prefs.getString("saved_looks", "") ?: ""
+    if (raw.isBlank()) return emptyList()
+    return raw.split("\n").mapNotNull { line ->
+        val parts = line.split("|")
+        if (parts.size < 3) null
+        else SavedLook(parts[0], parts[1], parts[2].split(",").filter { it.isNotBlank() })
+    }
+}
+
+fun storeSavedLooks(prefs: android.content.SharedPreferences, looks: List<SavedLook>) {
+    val raw = looks.joinToString("\n") { look ->
+        look.id + "|" + look.occasion + "|" + look.garmentIds.joinToString(",")
+    }
+    prefs.edit().putString("saved_looks", raw).apply()
 }
